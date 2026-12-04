@@ -1,5 +1,7 @@
 # winbox-mcp
 
+> **EN:** A disposable Windows Sandbox MCP server over SSH — test Excel add-ins and installers, and dynamically analyze unknown .exe files (stdlib Python + PowerShell).
+
 한국어 | [English](README.en.md)
 
 ![winbox-mcp 한눈에 보기](docs/infographic.ko.png)
