@@ -2,7 +2,7 @@
   "name": "winbox",
   "version": "0.2.2",
   "description": "SSH로 붙는 일회용 Windows 샌드박스 MCP — 애드인·설치기 시험, 모르는 exe 동적분석",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "keywords": ["windows", "sandbox", "mcp", "ssh", "excel-addin", "reverse-engineering"],
   "userConfig": {
     "host": {

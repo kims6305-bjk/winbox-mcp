@@ -184,4 +184,4 @@ WINBOX_HOST=<user>@<host> python3 mcp_probe.py local < steps.json   # real round
 
 ## License
 
-Source-available, non-commercial — see [LICENSE](LICENSE) and [NOTICE](NOTICE). GitHub forks and pull requests are welcome; commercial use and redistribution outside a GitHub fork need written permission. Copies obtained before 2026-12-05 stay under MIT.
+AGPL-3.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Free to use, modify and redistribute, including commercially, as long as you publish the source of your modified version under AGPL-3.0 — that includes running it as a network service.
