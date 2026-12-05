@@ -387,23 +387,98 @@ def _p(**props):
 
 
 S = {"type": "string"}
+NET = dict(S, enum=["on", "off"])
 TOOLS = [
-    ("box_start", "깨끗한 Windows 샌드박스 부팅. network=off면 네트워크 어댑터 자체가 없음(모르는 exe 실행용). "
-     "샌드박스는 호스트에 한 대뿐 — 다른 에이전트가 쓰는 중이면 에러, wait_s초만큼 줄을 선다.",
-     _p(network=dict(S, enum=["on", "off"]), memory_mb={"type": "integer"}, owner=dict(S), wait_s={"type": "integer"})),
-    ("box_status", "샌드박스 실행 여부, 꺼져 있으면 누가 쓰는 중인지.", _p()),
-    ("box_reset", "지금 샌드박스를 버리고 깨끗한 새 샌드박스로(자리는 유지).", _p(network=dict(S, enum=["on", "off"]))),
-    ("box_trial", "고치고 다시 깔아 보는 반복 1회: 새 샌드박스→스냅샷 pre→host_path 넣기→command 실행({in}=넣은 경로)→스냅샷 post→비교.",
-     _p(host_path=dict(S, req=True), command=dict(S, req=True), clean={"type": "boolean"}, snapshot={"type": "boolean"},
-        network=dict(S, enum=["on", "off"]), timeout_s={"type": "integer"})),
-    ("box_exec", "샌드박스 안에서 PowerShell 실행 → exit/stdout/stderr.", _p(command=dict(S, req=True), timeout_s={"type": "integer"})),
-    ("box_copy_in", "호스트(Windows) 파일·폴더를 샌드박스 C:\\winbox\\in 으로 넣기(샌드박스 쪽은 읽기 전용).", _p(host_path=dict(S, req=True))),
-    ("box_copy_out", "샌드박스 파일·폴더를 호스트 run\\mail\\out 으로 꺼내기.", _p(guest_path=dict(S, req=True))),
-    ("box_screenshot", "샌드박스 화면 PNG.", _p()),
-    ("box_snapshot", "파일·레지스트리·서비스·예약작업·자동실행·프로세스·연결·DNS 기록.", _p(name=dict(S, req=True))),
-    ("box_diff", "두 스냅샷 비교: 무엇이 생기고/지워지고/바뀌었나.", _p(before=dict(S, req=True), after=dict(S, req=True))),
-    ("box_stop", "샌드박스 폐기(안의 모든 것 삭제). 산출물 폴더는 호스트에 남음.", _p()),
+    ("box_start",
+     "Boot a fresh, disposable Windows Sandbox VM and take the host-wide sandbox lock; call this first, then box_exec/box_copy_in/"
+     "box_snapshot, and box_stop when done (box_trial starts one automatically). Blocks until the in-guest agent is ready "
+     "(up to 240 s). Fails if this session already has a sandbox (use box_reset), if another agent holds the lock and wait_s "
+     "runs out, or if a sandbox opened outside winbox is running. A lock left by a dead winbox process is taken over and its "
+     "leftover sandbox is killed. Returns the boot time and the host run folder.",
+     _p(network=dict(NET, default="on", description="'on' = normal networking; 'off' = no network adapter at all (use for running untrusted executables)."),
+        memory_mb={"type": "integer", "default": 4096, "minimum": 1, "description": "Sandbox RAM in MB."},
+        owner=dict(S, description="Label shown to other agents waiting on the lock (default: WINBOX_OWNER env var or 'pid <n>')."),
+        wait_s={"type": "integer", "default": 0, "minimum": 0, "description": "Seconds to wait (polling every 2 s) if another agent holds the sandbox; 0 = fail immediately."})),
+    ("box_status",
+     "Read-only check of whether this session has a running sandbox (run folder, network mode); if not, reports which other "
+     "agent (owner, pid, since) holds the host-wide lock, if any. Use before box_start to see if the sandbox is free.",
+     _p()),
+    ("box_reset",
+     "Discard the current sandbox and boot a clean one while keeping the lock, so no other agent can grab it in between. "
+     "Everything inside the old sandbox is lost; its host run folder (outputs, snapshots) is kept. Memory size is reused. "
+     "Requires a running sandbox (otherwise use box_start). Use between install attempts; box_trial does this for you when clean=true.",
+     _p(network=dict(NET, description="Network mode for the new sandbox: 'on' or 'off'. Default: same as the current sandbox."))),
+    ("box_trial",
+     "One full install-and-observe iteration in a single call: (start if none is running, or reset if clean=true) -> snapshot 'pre' "
+     "-> copy host_path in -> run command -> snapshot 'post' -> diff. Returns exit code, duration, the last 4000 chars of stdout and "
+     "2000 of stderr, and the change summary. Overwrites earlier 'pre'/'post' snapshots. Destroys the previous sandbox state when "
+     "clean=true. Use box_exec/box_snapshot/box_diff instead for finer control.",
+     _p(host_path=dict(S, req=True, description="Absolute path of a file or folder on the Windows host to copy into the sandbox, e.g. C:\\builds\\setup.exe."),
+        command=dict(S, req=True, description="PowerShell command to run in the sandbox; '{in}' is replaced with the copied item's guest path, e.g. \"& '{in}' /S\"."),
+        clean={"type": "boolean", "default": True, "description": "If a sandbox is already running, reset it to a clean one first (true) or reuse it as-is (false)."},
+        snapshot={"type": "boolean", "default": True, "description": "Take 'pre'/'post' snapshots and diff them. Set false to skip (snapshots can take minutes)."},
+        network=dict(NET, description="Network mode if a sandbox is booted or reset: 'on' or 'off'. Default: 'on' for a new sandbox, current mode on reset."),
+        timeout_s={"type": "integer", "default": 600, "minimum": 1, "description": "Seconds before the command is killed."})),
+    ("box_exec",
+     "Run a PowerShell command inside the running sandbox and wait for it. Returns JSON with exit, stdout, stderr, timed_out and ms. "
+     "Side effects are whatever the command does, confined to the sandbox (it can reach the internet if network='on'). "
+     "Requires box_start first. Use box_trial for a full copy-run-diff cycle.",
+     _p(command=dict(S, req=True, description="PowerShell script text, e.g. 'Get-ChildItem C:\\winbox\\in'."),
+        timeout_s={"type": "integer", "default": 120, "minimum": 1, "description": "Seconds before the command is killed (the call gives up after timeout_s + 60)."})),
+    ("box_copy_in",
+     "Copy a file or folder from the Windows host into the sandbox at C:\\winbox\\in\\<name> (read-only inside the sandbox) and wait "
+     "up to 90 s until the guest can see it. Overwrites a previously copied item with the same name. Returns the guest path to "
+     "pass to box_exec. Requires a running sandbox.",
+     _p(host_path=dict(S, req=True, description="Absolute path of an existing file or folder on the Windows host, e.g. C:\\builds\\app.msi."))),
+    ("box_copy_out",
+     "Copy a file or folder from inside the sandbox to the host run folder (<run>\\mail\\out\\<name>), overwriting an existing item of "
+     "the same name. Returns the host path. Use before box_stop/box_reset to keep results. Requires a running sandbox.",
+     _p(guest_path=dict(S, req=True, description="Absolute Windows path inside the sandbox, e.g. C:\\Users\\WDAGUtilityAccount\\AppData\\Local\\app\\log.txt."))),
+    ("box_screenshot",
+     "Capture the sandbox desktop and return it as a PNG image plus the host path where it was saved (<run>\\mail\\out\\shot-HHMMSS.png). "
+     "Does not change sandbox state. Use to check installer dialogs or GUI state. Requires a running sandbox.",
+     _p()),
+    ("box_snapshot",
+     "Record the sandbox's system state (files, registry, services, scheduled tasks, autoruns, processes, network connections, DNS cache) "
+     "under a name, for later comparison with box_diff. Saved as <run>\\mail\\out\\snap-<name>.json; reusing a name overwrites it. "
+     "May take several minutes (limit 600 s). Returns per-section item counts. Requires a running sandbox.",
+     _p(name=dict(S, req=True, pattern="^[A-Za-z0-9_-]+$", description="Snapshot label: letters, digits, '-' and '_' only, e.g. 'before-install'."))),
+    ("box_diff",
+     "Compare two snapshots taken with box_snapshot in this sandbox run and list what was added, removed or changed in each section "
+     "(up to 40 items per kind shown). Does not touch the sandbox; writes the full diff to <run>\\mail\\out\\diff-<before>-<after>.json "
+     "on the host and returns its path.",
+     _p(before=dict(S, req=True, description="Name of the earlier snapshot, e.g. 'pre'."),
+        after=dict(S, req=True, description="Name of the later snapshot, e.g. 'post'."))),
+    ("box_stop",
+     "Destroy the sandbox (everything inside it is deleted) and release the host-wide lock. Files already copied out, screenshots, "
+     "snapshots and diffs stay in the host run folder, whose path is returned. Safe to call again: returns an 'already off' message. "
+     "Also happens automatically when the MCP client disconnects.",
+     _p()),
 ]
+
+# name -> (title, readOnly, destructive, idempotent, openWorld)
+ANN = {
+    "box_start": ("Start sandbox", False, False, False, True),
+    "box_status": ("Sandbox status", True, False, True, False),
+    "box_reset": ("Reset sandbox", False, True, False, True),
+    "box_trial": ("Install trial (copy, run, diff)", False, True, False, True),
+    "box_exec": ("Run PowerShell in sandbox", False, True, False, True),
+    "box_copy_in": ("Copy file into sandbox", False, False, True, False),
+    "box_copy_out": ("Copy file out of sandbox", False, False, True, False),
+    "box_screenshot": ("Screenshot sandbox", True, False, True, False),
+    "box_snapshot": ("Snapshot sandbox state", False, False, False, False),
+    "box_diff": ("Diff two snapshots", True, False, True, False),
+    "box_stop": ("Stop sandbox", False, True, True, False),
+}
+
+INSTRUCTIONS = (
+    "winbox runs on a Windows host with the Windows Sandbox feature enabled and a logged-in console session; clients usually reach it "
+    "over SSH (ssh -T user@host py -3 ...\\winbox.py). There is one shared sandbox per host, guarded by a lock across all agents. "
+    "Typical flow: box_status -> box_start (network='off' for untrusted binaries) -> box_copy_in / box_exec / box_snapshot / box_diff "
+    "(or box_trial for one copy-run-diff iteration, box_reset between attempts) -> box_copy_out anything to keep -> box_stop. "
+    "Tool results are mostly in Korean."
+)
+
 
 
 def call(box, name, a):
@@ -439,11 +514,14 @@ def handle(box, msg):
     m, params = msg.get("method"), msg.get("params") or {}
     if m == "initialize":
         return {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
-                "capabilities": {"tools": {}}, "serverInfo": {"name": "winbox", "version": VERSION}}
+                "capabilities": {"tools": {}}, "serverInfo": {"name": "winbox", "version": VERSION},
+                "instructions": INSTRUCTIONS}
     if m == "ping":
         return {}
     if m == "tools/list":
-        return {"tools": [{"name": n, "description": d, "inputSchema": s} for n, d, s in TOOLS]}
+        keys = ("title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+        return {"tools": [{"name": n, "title": ANN[n][0], "description": d, "inputSchema": s,
+                           "annotations": dict(zip(keys, ANN[n]))} for n, d, s in TOOLS]}
     if m == "tools/call":
         try:
             out = call(box, params.get("name"), params.get("arguments") or {})
