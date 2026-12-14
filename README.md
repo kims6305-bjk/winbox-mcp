@@ -4,6 +4,10 @@
 
 한국어 | [English](README.en.md)
 
+> **TL;DR** — 무엇: SSH 한 줄로 붙는 일회용 Windows Sandbox MCP 서버로, 설치기·엑셀 애드인 시험과 모르는 exe의 동적 분석을 깨끗한 Windows에서 하고 끝나면 통째로 버린다(Python 표준 라이브러리 + PowerShell).
+> 대상: 맥/리눅스의 AI 에이전트(Claude Code, Hermes, Codex CLI 등)로 Windows에서만 되는 확인을 하려는 사람.
+> 핵심: 실제 Windows 11 샌드박스에서 부팅 11~13초(첫 부팅 72초), `box_exec` 왕복 약 1.5초, 설치 전후 비교로 심어 둔 3종을 모두 탐지했다 — 단, 샌드박스 탈출은 못 막으므로 진짜 악성코드 분석용은 아니다.
+
 ![winbox-mcp 한눈에 보기](docs/infographic.ko.png)
 
 **SSH 한 줄로 붙는, 일회용 Windows 샌드박스 MCP 서버.**
@@ -189,6 +193,17 @@ WINBOX_HOST=<user>@<호스트> python3 mcp_probe.py local < steps.json   # SSH �
 [![winbox-mcp MCP server](https://glama.ai/mcp/servers/kims6305-bjk/winbox-mcp/badges/card.svg)](https://glama.ai/mcp/servers/kims6305-bjk/winbox-mcp)
 
 This server is listed on [Glama](https://glama.ai/mcp/servers/kims6305-bjk/winbox-mcp). There you can browse its tools, check its quality score, and try it online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
+
+## FAQ
+
+### 맥에서 AI 에이전트가 Windows 샌드박스를 쓰게 하려면?
+Windows 10/11 Pro·Enterprise·Education 호스트에 Windows 샌드박스·OpenSSH 서버·Python 3.9+를 준비하고 `./install.sh <user>@<호스트>`로 설치한다. 그다음 MCP 클라이언트에 `ssh -T -o BatchMode=yes <user>@<호스트> "py -3 winbox-mcp\winbox.py"`를 서버 명령으로 등록한다.
+
+### 설치 프로그램이 무엇을 깔고 무엇을 남기는지 알 수 있나?
+설치 전후와 제거 후에 `box_snapshot`을 찍고 `box_diff`로 비교하면 파일·레지스트리·COM 등록·서비스·예약작업 변화가 나온다. `box_trial`은 새 샌드박스에서 이 과정을 한 번에 돌린다.
+
+### Windows Home에서도 되나?
+안 된다. Home 에디션에는 Windows 샌드박스가 없다.
 
 ## 라이선스
 
