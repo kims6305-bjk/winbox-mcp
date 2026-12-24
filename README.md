@@ -25,6 +25,15 @@
                                (네트워크 on/off, 종료 시 전부 삭제)
 ```
 
+## 한눈에 보는 동작
+
+<img src="docs/tour/tour.gif" alt="프로그램 시험용 일회용 Windows — AI가 깨끗한 Windows를 빌려 프로그램을 시험하고, 끝나면 통째로 버린다" width="960">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tour/map-dark.png">
+  <img src="docs/tour/map-light.png" alt="프로그램 시험용 일회용 Windows — AI가 깨끗한 Windows를 빌려 프로그램을 시험하고, 끝나면 통째로 버린다">
+</picture>
+
 ## 언제 유용한가
 
 | 이럴 때 | winbox로 하는 일 | 상태 |

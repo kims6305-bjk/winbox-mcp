@@ -1,0 +1,340 @@
+{
+  "title": "Throwaway Windows for testing programs",
+  "tagline": "AI tests programs in a clean copy of Windows, then throws the whole thing away",
+  "lang": "en",
+  "zones": [
+    {
+      "id": "ask",
+      "name": "Caller"
+    },
+    {
+      "id": "door",
+      "name": "Front desk"
+    },
+    {
+      "id": "host",
+      "name": "Windows PC"
+    },
+    {
+      "id": "bridge",
+      "name": "In between"
+    },
+    {
+      "id": "inside",
+      "name": "Inside the sandbox"
+    }
+  ],
+  "parts": [
+    {
+      "id": "agent",
+      "zone": "ask",
+      "name": "AI agent",
+      "does": "Connects over SSH from another computer and asks for tests",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "mcp",
+      "zone": "door",
+      "name": "Tool desk",
+      "does": "Offers 11 tools and handles requests one at a time",
+      "paths": [
+        "winbox.py",
+        ".claude-plugin/plugin.json"
+      ],
+      "outside": false
+    },
+    {
+      "id": "lock",
+      "zone": "host",
+      "name": "Turn keeper",
+      "does": "Records who is using the PC's single sandbox",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "box",
+      "zone": "host",
+      "name": "Sandbox manager",
+      "does": "Starts the sandbox, adds files, sends commands, then discards it",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "diff",
+      "zone": "host",
+      "name": "Before and after",
+      "does": "Finds what was added, removed or changed between two records",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "vm",
+      "zone": "bridge",
+      "name": "Windows Sandbox",
+      "does": "The disposable virtual PC that comes with Windows",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "mail",
+      "zone": "bridge",
+      "name": "Shared folders",
+      "does": "Carry files, commands and results, even with no network",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "prog",
+      "zone": "inside",
+      "name": "Program under test",
+      "does": "An installer or an unknown executable",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "guest",
+      "zone": "inside",
+      "name": "Inside helper",
+      "does": "Keeps looking for new commands and runs them",
+      "paths": [
+        "guest/agent.ps1"
+      ],
+      "outside": false
+    },
+    {
+      "id": "rec",
+      "zone": "inside",
+      "name": "State recorder",
+      "does": "Notes files, settings and connections, and takes screenshots",
+      "paths": [
+        "guest/snapshot.ps1",
+        "guest/screenshot.ps1"
+      ],
+      "outside": false
+    }
+  ],
+  "links": [
+    {
+      "from": "agent",
+      "to": "mcp",
+      "says": "request over SSH",
+      "proof": {
+        "path": ".claude-plugin/plugin.json",
+        "quote": "\"args\": [\"-T\", \"-o\", \"BatchMode=yes\", \"${user_config.host}\", \"py -3 winbox-mcp\\\\winbox.py\"]"
+      }
+    },
+    {
+      "from": "mcp",
+      "to": "box",
+      "says": "run chosen tool",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "out = call(box, params.get(\"name\"), params.get(\"arguments\") or {})"
+      }
+    },
+    {
+      "from": "box",
+      "to": "lock",
+      "says": "take a turn",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "if acquire(self.owner, wait_s) and not self.local:"
+      }
+    },
+    {
+      "from": "box",
+      "to": "vm",
+      "says": "start a fresh one",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "p = subprocess.run([\"schtasks\"] + args, capture_output=True, text=True, errors=\"replace\")"
+      }
+    },
+    {
+      "from": "box",
+      "to": "mail",
+      "says": "write a command",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "(self.mail / \"req.json\").write_text(json.dumps(dict(req, id=rid), ensure_ascii=False), encoding=\"utf-8\")"
+      }
+    },
+    {
+      "from": "box",
+      "to": "diff",
+      "says": "ask to compare",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "d = diff(load(before), load(after))"
+      }
+    },
+    {
+      "from": "mail",
+      "to": "diff",
+      "says": "two records",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "load = lambda n: json.loads((self.mail / \"out\" / (\"snap-%s.json\" % n)).read_text(encoding=\"utf-8-sig\"))"
+      }
+    },
+    {
+      "from": "vm",
+      "to": "guest",
+      "says": "runs at startup",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "r\"-File C:\\winbox\\tools\\agent.ps1</Command></LogonCommand>\""
+      }
+    },
+    {
+      "from": "mail",
+      "to": "guest",
+      "says": "new command",
+      "proof": {
+        "path": "guest/agent.ps1",
+        "quote": "try { $r = [IO.File]::ReadAllText($req) | ConvertFrom-Json } catch {}"
+      }
+    },
+    {
+      "from": "guest",
+      "to": "prog",
+      "says": "run on command",
+      "proof": {
+        "path": "guest/agent.ps1",
+        "quote": "$p = [Diagnostics.Process]::Start($psi)"
+      }
+    },
+    {
+      "from": "guest",
+      "to": "rec",
+      "says": "ask to record",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "r = self.exec(\"& '%s' -Out '%s'\" % (self.gpath(\"tools\", \"snapshot.ps1\")"
+      }
+    },
+    {
+      "from": "rec",
+      "to": "mail",
+      "says": "save the record",
+      "proof": {
+        "path": "guest/snapshot.ps1",
+        "quote": "[IO.File]::WriteAllText($Out, ($snap | ConvertTo-Json -Depth 3 -Compress)"
+      }
+    }
+  ],
+  "stories": [
+    {
+      "name": "Try one installer",
+      "beats": [
+        {
+          "part": "mcp",
+          "text": "The AI picks an installer and asks for a trial"
+        },
+        {
+          "part": "box",
+          "text": "A fresh sandbox is set up and its state is recorded"
+        },
+        {
+          "part": "mail",
+          "text": "The installer and the command go into shared folders"
+        },
+        {
+          "part": "guest",
+          "text": "The helper runs it, then the state is recorded again"
+        },
+        {
+          "part": "mail",
+          "text": "The output and the records come back the same way"
+        },
+        {
+          "part": "diff",
+          "text": "The two records are compared to show what changed"
+        }
+      ]
+    },
+    {
+      "name": "Sharing one sandbox",
+      "beats": [
+        {
+          "part": "agent",
+          "text": "An AI asks to start the sandbox"
+        },
+        {
+          "part": "mcp",
+          "text": "The desk passes the request along"
+        },
+        {
+          "part": "box",
+          "text": "Before starting, it checks whether the spot is free"
+        },
+        {
+          "part": "lock",
+          "text": "If it is taken, you are refused, or wait if you asked to"
+        },
+        {
+          "part": "box",
+          "text": "Once free, it signs in and goes ahead"
+        },
+        {
+          "part": "vm",
+          "text": "A clean sandbox starts up"
+        }
+      ]
+    },
+    {
+      "name": "Open an unknown file",
+      "beats": [
+        {
+          "part": "box",
+          "text": "It starts a sandbox with no network and adds the file"
+        },
+        {
+          "part": "vm",
+          "text": "A throwaway Windows starts, separate from your PC"
+        },
+        {
+          "part": "guest",
+          "text": "The helper inside gets the command and runs the file"
+        },
+        {
+          "part": "rec",
+          "text": "New files, autoruns and connections are noted"
+        }
+      ]
+    }
+  ],
+  "built": {
+    "files": {
+      ".claude-plugin/plugin.json": {
+        "at": ".claude-plugin/plugin.json",
+        "id": "c68e01d7ccd4b8d2d3080a9c07a66d183291a632"
+      },
+      "guest/agent.ps1": {
+        "at": "guest/agent.ps1",
+        "id": "b46c3bd03a785ccab9dbc8a04a75b0e13b3a6ea2"
+      },
+      "guest/screenshot.ps1": {
+        "at": "guest/screenshot.ps1",
+        "id": "597342002863a59a22a0f110ca55c2692ffcd851"
+      },
+      "guest/snapshot.ps1": {
+        "at": "guest/snapshot.ps1",
+        "id": "4d3935e927aae6b42cf330f700d619e2a2a122e1"
+      },
+      "winbox.py": {
+        "at": "winbox.py",
+        "id": "e5f7c12ed65a383e80471cfabcb7bcba72ac3e48"
+      }
+    }
+  }
+}

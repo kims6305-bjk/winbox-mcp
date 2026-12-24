@@ -1,0 +1,340 @@
+{
+  "title": "프로그램 시험용 일회용 Windows",
+  "tagline": "AI가 깨끗한 Windows를 빌려 프로그램을 시험하고, 끝나면 통째로 버린다",
+  "lang": "ko",
+  "zones": [
+    {
+      "id": "ask",
+      "name": "부르는 쪽"
+    },
+    {
+      "id": "door",
+      "name": "창구"
+    },
+    {
+      "id": "host",
+      "name": "Windows PC"
+    },
+    {
+      "id": "bridge",
+      "name": "오가는 길"
+    },
+    {
+      "id": "inside",
+      "name": "샌드박스 안"
+    }
+  ],
+  "parts": [
+    {
+      "id": "agent",
+      "zone": "ask",
+      "name": "AI 에이전트",
+      "does": "다른 컴퓨터에서 SSH로 붙어 시험을 시킨다",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "mcp",
+      "zone": "door",
+      "name": "도구 창구",
+      "does": "도구 11개를 내놓고 요청을 하나씩 처리한다",
+      "paths": [
+        "winbox.py",
+        ".claude-plugin/plugin.json"
+      ],
+      "outside": false
+    },
+    {
+      "id": "lock",
+      "zone": "host",
+      "name": "차례표",
+      "does": "한 대뿐인 샌드박스를 누가 쓰는지 적어 둔다",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "box",
+      "zone": "host",
+      "name": "샌드박스 관리",
+      "does": "켜고, 파일을 넣고, 명령을 보내고, 버린다",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "diff",
+      "zone": "host",
+      "name": "전후 비교",
+      "does": "두 기록에서 생긴 것, 지워진 것, 바뀐 것을 찾는다",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "vm",
+      "zone": "bridge",
+      "name": "Windows 샌드박스",
+      "does": "Windows에 들어 있는 일회용 가상 컴퓨터",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "mail",
+      "zone": "bridge",
+      "name": "공유 폴더",
+      "does": "시험할 파일, 명령, 결과가 오간다. 인터넷이 없어도 된다",
+      "paths": [
+        "winbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "prog",
+      "zone": "inside",
+      "name": "시험할 프로그램",
+      "does": "설치기나 정체를 모르는 실행 파일",
+      "paths": [],
+      "outside": true
+    },
+    {
+      "id": "guest",
+      "zone": "inside",
+      "name": "안쪽 일꾼",
+      "does": "새 명령이 있는지 계속 보고, 있으면 실행한다",
+      "paths": [
+        "guest/agent.ps1"
+      ],
+      "outside": false
+    },
+    {
+      "id": "rec",
+      "zone": "inside",
+      "name": "상태 기록",
+      "does": "파일·설정·연결 상태를 적고 화면을 찍는다",
+      "paths": [
+        "guest/snapshot.ps1",
+        "guest/screenshot.ps1"
+      ],
+      "outside": false
+    }
+  ],
+  "links": [
+    {
+      "from": "agent",
+      "to": "mcp",
+      "says": "SSH로 요청",
+      "proof": {
+        "path": ".claude-plugin/plugin.json",
+        "quote": "\"args\": [\"-T\", \"-o\", \"BatchMode=yes\", \"${user_config.host}\", \"py -3 winbox-mcp\\\\winbox.py\"]"
+      }
+    },
+    {
+      "from": "mcp",
+      "to": "box",
+      "says": "고른 도구 실행",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "out = call(box, params.get(\"name\"), params.get(\"arguments\") or {})"
+      }
+    },
+    {
+      "from": "box",
+      "to": "lock",
+      "says": "자리 잡기",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "if acquire(self.owner, wait_s) and not self.local:"
+      }
+    },
+    {
+      "from": "box",
+      "to": "vm",
+      "says": "새로 켜기",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "p = subprocess.run([\"schtasks\"] + args, capture_output=True, text=True, errors=\"replace\")"
+      }
+    },
+    {
+      "from": "box",
+      "to": "mail",
+      "says": "명령 적기",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "(self.mail / \"req.json\").write_text(json.dumps(dict(req, id=rid), ensure_ascii=False), encoding=\"utf-8\")"
+      }
+    },
+    {
+      "from": "box",
+      "to": "diff",
+      "says": "비교 시키기",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "d = diff(load(before), load(after))"
+      }
+    },
+    {
+      "from": "mail",
+      "to": "diff",
+      "says": "기록 두 장",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "load = lambda n: json.loads((self.mail / \"out\" / (\"snap-%s.json\" % n)).read_text(encoding=\"utf-8-sig\"))"
+      }
+    },
+    {
+      "from": "vm",
+      "to": "guest",
+      "says": "켜지면 실행",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "r\"-File C:\\winbox\\tools\\agent.ps1</Command></LogonCommand>\""
+      }
+    },
+    {
+      "from": "mail",
+      "to": "guest",
+      "says": "새 명령 읽힘",
+      "proof": {
+        "path": "guest/agent.ps1",
+        "quote": "try { $r = [IO.File]::ReadAllText($req) | ConvertFrom-Json } catch {}"
+      }
+    },
+    {
+      "from": "guest",
+      "to": "prog",
+      "says": "명령대로 실행",
+      "proof": {
+        "path": "guest/agent.ps1",
+        "quote": "$p = [Diagnostics.Process]::Start($psi)"
+      }
+    },
+    {
+      "from": "guest",
+      "to": "rec",
+      "says": "기록 시키기",
+      "proof": {
+        "path": "winbox.py",
+        "quote": "r = self.exec(\"& '%s' -Out '%s'\" % (self.gpath(\"tools\", \"snapshot.ps1\")"
+      }
+    },
+    {
+      "from": "rec",
+      "to": "mail",
+      "says": "기록 저장",
+      "proof": {
+        "path": "guest/snapshot.ps1",
+        "quote": "[IO.File]::WriteAllText($Out, ($snap | ConvertTo-Json -Depth 3 -Compress)"
+      }
+    }
+  ],
+  "stories": [
+    {
+      "name": "설치기 한 번 시험",
+      "beats": [
+        {
+          "part": "mcp",
+          "text": "AI가 설치 파일을 고르고 시험을 시킨다"
+        },
+        {
+          "part": "box",
+          "text": "새 샌드박스를 준비하고 설치 전 상태를 기록해 둔다"
+        },
+        {
+          "part": "mail",
+          "text": "설치 파일과 실행할 명령을 공유 폴더에 둔다"
+        },
+        {
+          "part": "guest",
+          "text": "안쪽 일꾼이 명령을 실행하고, 설치 뒤 상태도 기록한다"
+        },
+        {
+          "part": "mail",
+          "text": "실행 결과와 기록이 공유 폴더로 돌아온다"
+        },
+        {
+          "part": "diff",
+          "text": "설치 전후를 견줘 무엇이 생기고 바뀌었는지 알려 준다"
+        }
+      ]
+    },
+    {
+      "name": "여럿이 나눠 쓰기",
+      "beats": [
+        {
+          "part": "agent",
+          "text": "AI가 샌드박스를 켜 달라고 한다"
+        },
+        {
+          "part": "mcp",
+          "text": "요청을 받아 관리 쪽에 넘긴다"
+        },
+        {
+          "part": "box",
+          "text": "켜기 전에 자리가 비었는지 본다"
+        },
+        {
+          "part": "lock",
+          "text": "누가 쓰는 중이면 거절하고, 기다리겠다면 줄을 세운다"
+        },
+        {
+          "part": "box",
+          "text": "자리가 나면 이름을 적고 시작한다"
+        },
+        {
+          "part": "vm",
+          "text": "깨끗한 샌드박스가 새로 켜진다"
+        }
+      ]
+    },
+    {
+      "name": "모르는 파일 열어 보기",
+      "beats": [
+        {
+          "part": "box",
+          "text": "인터넷을 끈 샌드박스를 켜고 파일을 넣는다"
+        },
+        {
+          "part": "vm",
+          "text": "내 PC와 떨어진 일회용 Windows가 뜬다"
+        },
+        {
+          "part": "guest",
+          "text": "안쪽 일꾼이 명령을 받아 파일을 실행한다"
+        },
+        {
+          "part": "rec",
+          "text": "새 파일, 자동 실행, 연결 시도를 적고 화면을 찍는다"
+        }
+      ]
+    }
+  ],
+  "built": {
+    "files": {
+      ".claude-plugin/plugin.json": {
+        "at": ".claude-plugin/plugin.json",
+        "id": "c68e01d7ccd4b8d2d3080a9c07a66d183291a632"
+      },
+      "guest/agent.ps1": {
+        "at": "guest/agent.ps1",
+        "id": "b46c3bd03a785ccab9dbc8a04a75b0e13b3a6ea2"
+      },
+      "guest/screenshot.ps1": {
+        "at": "guest/screenshot.ps1",
+        "id": "597342002863a59a22a0f110ca55c2692ffcd851"
+      },
+      "guest/snapshot.ps1": {
+        "at": "guest/snapshot.ps1",
+        "id": "4d3935e927aae6b42cf330f700d619e2a2a122e1"
+      },
+      "winbox.py": {
+        "at": "winbox.py",
+        "id": "e5f7c12ed65a383e80471cfabcb7bcba72ac3e48"
+      }
+    }
+  }
+}

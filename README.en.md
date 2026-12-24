@@ -19,6 +19,15 @@ Test Excel add-ins and installers, or run reverse-engineering experiments (an un
                             (network on/off, everything wiped on close)
 ```
 
+## How it works at a glance
+
+<img src="docs/tour-en/tour.gif" alt="Throwaway Windows for testing programs — AI tests programs in a clean copy of Windows, then throws the whole thing away" width="960">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tour-en/map-dark.png">
+  <img src="docs/tour-en/map-light.png" alt="Throwaway Windows for testing programs — AI tests programs in a clean copy of Windows, then throws the whole thing away">
+</picture>
+
 ## When it's useful
 
 | When you need to… | What winbox does | Status |
