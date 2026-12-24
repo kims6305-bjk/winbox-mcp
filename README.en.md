@@ -1,5 +1,7 @@
 # winbox-mcp
 
+![winbox-mcp](docs/images/cover.png)
+
 [한국어](README.md) | English
 
 ![winbox-mcp at a glance](docs/infographic.en.png)
