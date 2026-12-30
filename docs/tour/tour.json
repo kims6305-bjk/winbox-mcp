@@ -1,6 +1,6 @@
 {
-  "title": "프로그램 시험용 일회용 Windows",
-  "tagline": "AI가 깨끗한 Windows를 빌려 프로그램을 시험하고, 끝나면 통째로 버린다",
+  "title": "프로그램 시험용 일회용 컴퓨터",
+  "tagline": "AI가 깨끗한 Windows나 리눅스를 빌려 프로그램을 시험하고, 끝나면 버린다",
   "lang": "ko",
   "zones": [
     {
@@ -17,7 +17,7 @@
     },
     {
       "id": "bridge",
-      "name": "오가는 길"
+      "name": "일회용 컴퓨터"
     },
     {
       "id": "inside",
@@ -29,7 +29,7 @@
       "id": "agent",
       "zone": "ask",
       "name": "AI 에이전트",
-      "does": "다른 컴퓨터에서 SSH로 붙어 시험을 시킨다",
+      "does": "SSH로, 또는 맥에서 바로 시험을 시킨다",
       "paths": [],
       "outside": true
     },
@@ -120,6 +120,24 @@
         "guest/screenshot.ps1"
       ],
       "outside": false
+    },
+    {
+      "id": "lin",
+      "zone": "door",
+      "name": "리눅스 창구",
+      "does": "맥에서 바로 돌며, 같은 이름의 도구 10개를 내놓는다",
+      "paths": [
+        "linbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "linvm",
+      "zone": "bridge",
+      "name": "일회용 우분투",
+      "does": "맥 폴더도 맥으로 가는 길도 없는 가상 컴퓨터",
+      "paths": [],
+      "outside": true
     }
   ],
   "links": [
@@ -230,6 +248,24 @@
         "path": "guest/snapshot.ps1",
         "quote": "[IO.File]::WriteAllText($Out, ($snap | ConvertTo-Json -Depth 3 -Compress)"
       }
+    },
+    {
+      "from": "agent",
+      "to": "lin",
+      "says": "맥에서 바로 요청",
+      "proof": {
+        "path": "linbox.py",
+        "quote": "return CALLS[name](box, **a)"
+      }
+    },
+    {
+      "from": "lin",
+      "to": "linvm",
+      "says": "켜고 길 막기",
+      "proof": {
+        "path": "linbox.py",
+        "quote": "r = _colima(start_args(self.profile, memory_gb, cpus, disk_gb), self.home, 900)"
+      }
     }
   ],
   "stories": [
@@ -263,31 +299,23 @@
       ]
     },
     {
-      "name": "여럿이 나눠 쓰기",
+      "name": "맥에서 모르는 코드",
       "beats": [
         {
           "part": "agent",
-          "text": "AI가 샌드박스를 켜 달라고 한다"
+          "text": "AI가 정체를 모르는 코드를 돌려 보자고 한다"
         },
         {
-          "part": "mcp",
-          "text": "요청을 받아 관리 쪽에 넘긴다"
+          "part": "lin",
+          "text": "윈도우 PC 없이 맥에서 바로 요청을 받는다"
         },
         {
-          "part": "box",
-          "text": "켜기 전에 자리가 비었는지 본다"
+          "part": "linvm",
+          "text": "새 우분투를 켜고, 맥에 닿는 길이 막혔는지 시험한 뒤 코드를 돌린다"
         },
         {
-          "part": "lock",
-          "text": "누가 쓰는 중이면 거절하고, 기다리겠다면 줄을 세운다"
-        },
-        {
-          "part": "box",
-          "text": "자리가 나면 이름을 적고 시작한다"
-        },
-        {
-          "part": "vm",
-          "text": "깨끗한 샌드박스가 새로 켜진다"
+          "part": "lin",
+          "text": "생긴 파일과 접속하려던 곳을 알려 주고, 다 쓰면 통째로 버린다"
         }
       ]
     },
@@ -317,7 +345,7 @@
     "files": {
       ".claude-plugin/plugin.json": {
         "at": ".claude-plugin/plugin.json",
-        "id": "c68e01d7ccd4b8d2d3080a9c07a66d183291a632"
+        "id": "6e46388c69e91c2d6c5fa1dd7b13da5f48a4f05b"
       },
       "guest/agent.ps1": {
         "at": "guest/agent.ps1",
@@ -331,9 +359,13 @@
         "at": "guest/snapshot.ps1",
         "id": "4d3935e927aae6b42cf330f700d619e2a2a122e1"
       },
+      "linbox.py": {
+        "at": "linbox.py",
+        "id": "cdd18574d9655d879ff7af1f548f3bd1648b8261"
+      },
       "winbox.py": {
         "at": "winbox.py",
-        "id": "e5f7c12ed65a383e80471cfabcb7bcba72ac3e48"
+        "id": "6ab2b13a907c3e882431c5bd3627f71c2de581f7"
       }
     }
   }

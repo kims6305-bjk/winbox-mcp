@@ -4,6 +4,8 @@
 
 [한국어](README.md) | English
 
+> Only have a Mac? `linbox.py` in this repo boots a disposable Ubuntu box on that one Mac — see [the linbox section](#linbox--a-linux-box-on-a-single-mac).
+
 ![winbox-mcp at a glance](docs/infographic.en.png)
 
 **A disposable Windows Sandbox MCP server, one SSH line away.**
@@ -12,6 +14,7 @@ Test Excel add-ins and installers, or run reverse-engineering experiments (an un
 - Python standard library + PowerShell only. No `pip install`, no Node, no npm.
 - No ports are opened on the host. MCP runs over SSH stdio; host ↔ sandbox talk through a single shared-folder mailbox.
 - So the same tools work unchanged **even in a sandbox with networking turned off**.
+- Also included: `linbox.py`, a **Linux box on a single Mac** with no Windows PC (see the linbox section below).
 
 ```
  Mac/Linux agent ──ssh(-T)──▶ Windows host: winbox.py (MCP)
@@ -23,11 +26,11 @@ Test Excel add-ins and installers, or run reverse-engineering experiments (an un
 
 ## How it works at a glance
 
-<img src="docs/tour-en/tour.gif" alt="Throwaway Windows for testing programs — AI tests programs in a clean copy of Windows, then throws the whole thing away" width="960">
+<img src="docs/tour-en/tour.gif" alt="Throwaway computers for testing programs — AI tests programs in a clean Windows or Linux, then throws the whole thing away" width="960">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/tour-en/map-dark.png">
-  <img src="docs/tour-en/map-light.png" alt="Throwaway Windows for testing programs — AI tests programs in a clean copy of Windows, then throws the whole thing away">
+  <img src="docs/tour-en/map-light.png" alt="Throwaway computers for testing programs — AI tests programs in a clean Windows or Linux, then throws the whole thing away">
 </picture>
 
 ## When it's useful
@@ -38,6 +41,7 @@ Test Excel add-ins and installers, or run reverse-engineering experiments (an un
 | See **what an installer puts where, and what's left after uninstall** (folders, registry, scheduled tasks, autoruns) | `box_snapshot` before/after install and after removal → `box_diff` | ✅ Measured (all 3 planted items caught) |
 | Try a dubious exe or third-party tool **before installing it on your own PC** | Run it in a `network=off` sandbox → check connection attempts, DNS, autoruns | ✅ Ready |
 | Let an AI agent on Mac/Linux do a **Windows-only check** (PowerShell, behavior on Korean-language Windows) | `box_exec` in the sandbox over one SSH line → collect output and screenshots | ✅ Ready |
+| Try unknown code or an install script **on a clean Linux, with just a Mac** | `box_trial` in `linbox.py` → before/after diff → discard | ✅ Measured (all 5 planted items caught) |
 | Confirm an Excel add-in **actually loads inside Excel** | Install Office offline each time, then check | ⚠️ Not measured yet (no Office in the sandbox) |
 
 **Not a good fit**: real malware analysis (it does not stop sandbox escapes — use a dedicated analysis machine), UI automation that clicks buttons (deliberately left out), or a host PC that is off or has no one logged in at the console.
@@ -50,6 +54,8 @@ Test Excel add-ins and installers, or run reverse-engineering experiments (an un
 4. Python 3.9+ (`py -3`)
 5. From Mac/Linux: `./install.sh <user>@<host>` — copies to `winbox-mcp` in the host's home and runs a self-check
 6. Someone must be **logged in at the host console** — the Sandbox window opens in the logged-in desktop session. When called over SSH, winbox launches it into that session via a scheduled task (`schtasks /IT`).
+
+If you only want linbox on a Mac, you need just `brew install colima` instead of the above (see the linbox section below).
 
 ## Hooking it up to an agent
 
@@ -96,6 +102,8 @@ Any other MCP client works with `command: ssh` and the arguments above.
 | `box_snapshot` | Files, registry, COM registrations, services, scheduled tasks, processes, TCP connections, DNS cache |
 | `box_diff` | Compare two snapshots — added / removed / changed |
 | `box_stop` | Discard the sandbox. The run folder (`%LOCALAPPDATA%\winbox\runs\…`) is kept |
+
+linbox uses the same tool names minus `box_screenshot`, 10 in total (see the linbox section below).
 
 ## Usage — typical scenarios
 
@@ -148,6 +156,99 @@ There is **only one** Windows Sandbox per host. So winbox shares the slot with a
 With `WINBOX_LOCAL=1` the agent runs **on the host** instead of in a sandbox. This is for checking the SSH/MCP/mailbox wiring; there is no isolation,
 so only run commands you trust. In this mode the agent never shuts the computer down (the shutdown command only runs under the sandbox-only account `WDAGUtilityAccount`).
 
+## linbox — a Linux box on a single Mac
+
+No Windows PC needed: on a Mac, run unknown code or an install script on a clean Ubuntu, compare before and after, then throw the whole thing away. It is a second MCP server in this repo (`linbox.py`) with the same tool names and order of use as winbox.
+
+### Requirements (Mac)
+
+1. An Apple Silicon Mac (Intel Macs and Linux hosts are unverified)
+2. `brew install colima` — if it lives elsewhere, set `LINBOX_COLIMA` to the executable
+3. Python 3.9+ (no `pip install`). The first start downloads the VM image.
+
+### Hooking it up to an agent
+
+**Claude Code**
+
+```
+claude mcp add linbox -- python3 /path/to/winbox-mcp/linbox.py
+```
+
+**Hermes** — `config.yaml`
+
+```yaml
+mcp_servers:
+  linbox:
+    command: python3
+    args: ["/path/to/winbox-mcp/linbox.py"]
+    timeout: 900
+```
+
+**Codex CLI**
+
+```
+codex mcp add linbox -- python3 /path/to/winbox-mcp/linbox.py
+```
+
+The usage skill is in `skills/linbox`.
+
+### 10 linbox tools
+
+| Tool | What it does |
+|---|---|
+| `box_start` | Boot a fresh Ubuntu box. `network`, `memory_gb`, `cpus`, `disk_gb`, `packages` (Ubuntu packages to preinstall) |
+| `box_status` | Is it running; if not, how many boxes other agents have |
+| `box_reset` | Discard the box for a fresh one with the same settings. The only way to change the network mode |
+| `box_trial` | One repeat trial: fresh box → copy in → snapshot → run → snapshot → diff |
+| `box_exec` | Run bash as the unprivileged `box` user → exit code, stdout, stderr (with timeout, up to 1 MB each) |
+| `box_copy_in` | Copy a Mac file/folder to `/home/box/in` in the box |
+| `box_copy_out` | Box file → Mac (up to 500 MB per call, no links or device files) |
+| `box_snapshot` | Files, packages, services, schedules, accounts, suid, processes, listening ports, contacted and blocked addresses |
+| `box_diff` | Compare two snapshots — added / removed / changed (contacting the same address again also shows, as `~`) |
+| `box_stop` | Discard the box. The output folder (`~/.linbox/runs/…/out`) is kept |
+
+### Three network modes
+
+| `network` | Allowed | Blocked |
+|---|---|---|
+| `internet` (default) | Public internet, name resolution | The Mac, LAN devices, VPN, cloud metadata addresses, IPv6 |
+| `off` | Loopback inside the box | Everything else (including name resolution) |
+| `on` | Everything — even the Mac's 127.0.0.1 services and LAN devices | Nothing |
+
+`box_start` actually connects to the Mac from inside the box and succeeds only if that works before the fence and fails after it. If the Mac is reachable or the test cannot run, the box is deleted and you get an error. Administrator commands (`root=true`) could remove the fence, so they are allowed only with `on`.
+
+### Usage
+
+```
+box_trial host_path=/path/to/install.sh command="bash {in}"                    # fresh box + before/after diff
+box_trial host_path=/path/to/project command="cd {in} && make" network=off     # without internet
+box_start packages=["git","nodejs"] → box_copy_in → box_exec → box_copy_out → box_stop
+```
+
+`{in}` is an already-quoted path, so names with spaces or quotes are safe. Write it without quotes, as in `{in}/setup.sh`. When a command ends, background programs it started are cleaned up too; cron and at jobs can be registered but never run.
+
+Up to 2 boxes can run at once (`LINBOX_MAX`); files are kept in `~/.linbox` (`LINBOX_HOME`). The box is deleted when the connection drops, and one left behind by a force-kill is cleaned up by the next `box_start`. colima profiles not created by linbox are never touched.
+
+### Limits
+
+- It does not stop virtual-machine escapes. It is not for real malware analysis.
+- With `internet`, data inside the box can leave for the internet. Do not put passwords or tokens in it.
+- If code exploits a flaw to become administrator inside the box, it could remove the network fence too.
+- Your Mac user name is visible inside the box (it is the login account's name).
+- Ubuntu only. No screenshots.
+
+### linbox measurements
+
+Verified with **real virtual machines** on a Mac mini M4 (16 GB), macOS 27.3, colima 0.10.3 (v0.3.0):
+
+- Boot: 26–36 s including the fence test. Preinstalling Ubuntu packages adds time (about 50 s with git and build-essential). The very first image download was not timed.
+- `box_exec` round trip: about 0.15 s. Korean output, exit codes, a 300 KB command and timeouts all correct; a fork bomb and detached children were gone once time ran out.
+- One snapshot: about 0.5 s (about 14,000 files). Two in a row with nothing done are nearly silent; a planted new file, user service, suid file, blocked connection and successful connection were all caught.
+- Three network modes: with `internet`, the Mac (including services bound to 127.0.0.1), the LAN range, a VPN device and the metadata address were blocked and only the public internet worked. `off` blocked name resolution too, and `on` reached the Mac (control). A copy with deliberately broken fence rules refused to start.
+- Cleanup: boxes were deleted after a kill during boot, a disconnect during a command, and (on the next start) a force-kill, while other colima profiles were untouched.
+
+**Not yet measured**: keeping a box up for over an hour, Intel Macs, Linux hosts.
+
 ## Security notes
 
 - The sandbox is a separate kernel isolated by Hyper-V, and everything inside is wiped when it closes.
@@ -156,6 +257,8 @@ so only run commands you trust. In this mode the agent never shuts the computer 
 - The `mail` folder is writable from inside the sandbox, so treat anything you copy out as **untrusted data**. winbox only reads JSON and PNG from it and never executes anything there.
 - The agent shuts the sandbox down on its own after 30 minutes without requests. On a clean MCP disconnect it cleans up immediately; a forced disconnect is left to that 30-minute idle shutdown.
 - It does not protect against sandbox-escape vulnerabilities. For real malware analysis, use a dedicated analysis machine.
+- linbox: no Mac folder is shared and no box port is opened on the Mac. Commands run under an account without sudo, and the box does not start unless the network fence is confirmed.
+- linbox: only regular files and folders are copied out, without execute permission. Still treat them as **untrusted data**.
 
 ## Measurements (v0.2.2)
 
@@ -190,8 +293,17 @@ UI automation (finding and clicking buttons), screen recording, MSIX apps, autom
 
 ```
 python3 test_winbox.py                                       # anywhere (config generation, diff, lock, MCP responses)
+python3 test_linbox.py                                       # Mac/Linux (fake runner: network rules, cleanup, malicious archives)
 WINBOX_HOST=<user>@<host> python3 mcp_probe.py local < steps.json   # real round trip over SSH (WINBOX_LOCAL)
 ```
+
+## FAQ
+
+### Can I use it with only a Mac, no Windows PC?
+Yes, for anything that works on Linux. Run `brew install colima`, then register it with `claude mcp add linbox -- python3 /path/to/winbox-mcp/linbox.py`. Windows programs need winbox.
+
+### Can code in a linbox box touch my Mac?
+In the default `internet` mode and in `off`, it cannot see Mac folders and the network path to the Mac is blocked. With `on` it can reach services on the Mac. Virtual-machine escape vulnerabilities are not stopped.
 
 ## License
 

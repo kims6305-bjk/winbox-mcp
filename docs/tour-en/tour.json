@@ -1,6 +1,6 @@
 {
-  "title": "Throwaway Windows for testing programs",
-  "tagline": "AI tests programs in a clean copy of Windows, then throws the whole thing away",
+  "title": "Throwaway computers for testing programs",
+  "tagline": "AI tests programs in a clean Windows or Linux, then throws the whole thing away",
   "lang": "en",
   "zones": [
     {
@@ -17,7 +17,7 @@
     },
     {
       "id": "bridge",
-      "name": "In between"
+      "name": "Throwaway PCs"
     },
     {
       "id": "inside",
@@ -29,7 +29,7 @@
       "id": "agent",
       "zone": "ask",
       "name": "AI agent",
-      "does": "Connects over SSH from another computer and asks for tests",
+      "does": "Asks for tests over SSH, or right on a Mac",
       "paths": [],
       "outside": true
     },
@@ -120,6 +120,24 @@
         "guest/screenshot.ps1"
       ],
       "outside": false
+    },
+    {
+      "id": "lin",
+      "zone": "door",
+      "name": "Linux desk",
+      "does": "Runs right on a Mac and offers 10 tools with the same names",
+      "paths": [
+        "linbox.py"
+      ],
+      "outside": false
+    },
+    {
+      "id": "linvm",
+      "zone": "bridge",
+      "name": "Throwaway Ubuntu",
+      "does": "A virtual PC with no Mac folders and no way to the Mac",
+      "paths": [],
+      "outside": true
     }
   ],
   "links": [
@@ -230,6 +248,24 @@
         "path": "guest/snapshot.ps1",
         "quote": "[IO.File]::WriteAllText($Out, ($snap | ConvertTo-Json -Depth 3 -Compress)"
       }
+    },
+    {
+      "from": "agent",
+      "to": "lin",
+      "says": "ask on the Mac",
+      "proof": {
+        "path": "linbox.py",
+        "quote": "return CALLS[name](box, **a)"
+      }
+    },
+    {
+      "from": "lin",
+      "to": "linvm",
+      "says": "start and fence",
+      "proof": {
+        "path": "linbox.py",
+        "quote": "r = _colima(start_args(self.profile, memory_gb, cpus, disk_gb), self.home, 900)"
+      }
     }
   ],
   "stories": [
@@ -263,31 +299,23 @@
       ]
     },
     {
-      "name": "Sharing one sandbox",
+      "name": "Unknown code on a Mac",
       "beats": [
         {
           "part": "agent",
-          "text": "An AI asks to start the sandbox"
+          "text": "An AI wants to run code nobody has checked"
         },
         {
-          "part": "mcp",
-          "text": "The desk passes the request along"
+          "part": "lin",
+          "text": "The Mac takes the request itself, no Windows PC needed"
         },
         {
-          "part": "box",
-          "text": "Before starting, it checks whether the spot is free"
+          "part": "linvm",
+          "text": "A new Ubuntu starts, its fence is tested, then the code runs"
         },
         {
-          "part": "lock",
-          "text": "If it is taken, you are refused, or wait if you asked to"
-        },
-        {
-          "part": "box",
-          "text": "Once free, it signs in and goes ahead"
-        },
-        {
-          "part": "vm",
-          "text": "A clean sandbox starts up"
+          "part": "lin",
+          "text": "It reports new files and contacted addresses, then discards it"
         }
       ]
     },
@@ -317,7 +345,7 @@
     "files": {
       ".claude-plugin/plugin.json": {
         "at": ".claude-plugin/plugin.json",
-        "id": "c68e01d7ccd4b8d2d3080a9c07a66d183291a632"
+        "id": "6e46388c69e91c2d6c5fa1dd7b13da5f48a4f05b"
       },
       "guest/agent.ps1": {
         "at": "guest/agent.ps1",
@@ -331,9 +359,13 @@
         "at": "guest/snapshot.ps1",
         "id": "4d3935e927aae6b42cf330f700d619e2a2a122e1"
       },
+      "linbox.py": {
+        "at": "linbox.py",
+        "id": "cdd18574d9655d879ff7af1f548f3bd1648b8261"
+      },
       "winbox.py": {
         "at": "winbox.py",
-        "id": "e5f7c12ed65a383e80471cfabcb7bcba72ac3e48"
+        "id": "6ab2b13a907c3e882431c5bd3627f71c2de581f7"
       }
     }
   }

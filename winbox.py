@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 HERE = Path(__file__).resolve().parent
 GUEST_TOOLS = HERE / "guest"
 RUNS = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "winbox" / "runs"
